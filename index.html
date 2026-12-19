@@ -383,10 +383,17 @@
       lastListScrollY = window.scrollY || 0;
       document.body.classList.remove("mobile-view-list");
       document.body.classList.add("mobile-view-detail");
+      if (!history.state || !history.state.mobileDetail) {
+        history.pushState({ mobileDetail: true }, "");
+      }
       window.scrollTo({ top: 0, behavior: "instant" });
     }
 
-    function showMobileList() {
+    function showMobileList(fromPopState = false) {
+      if (!fromPopState && history.state && history.state.mobileDetail) {
+        history.back();
+        return;
+      }
       document.body.classList.remove("mobile-view-detail");
       document.body.classList.add("mobile-view-list");
       window.scrollTo({ top: lastListScrollY, behavior: "instant" });
@@ -633,7 +640,7 @@
         </div>
       `;
       const backBtn = document.getElementById("mobileBackBtn");
-      if (backBtn) backBtn.addEventListener("click", showMobileList);
+      if (backBtn) backBtn.addEventListener("click", () => showMobileList(false));
     }
 
     async function loadData() {
@@ -676,6 +683,36 @@
     document.getElementById("hpDeviationFilter").addEventListener("change", renderList);
     document.getElementById("hpSearchInput").addEventListener("input", renderList);
     document.getElementById("refreshBtn").addEventListener("click", loadData);
+
+    window.addEventListener("popstate", () => {
+      if (document.body.classList.contains("mobile-view-detail")) {
+        showMobileList(true);
+      }
+    });
+
+    // 手機詳細頁支援「由左往右滑」返回列表
+    (() => {
+      let startX = 0, startY = 0, tracking = false;
+      const detailEl = document.getElementById("hpDetailPanel");
+      detailEl.addEventListener("touchstart", (e) => {
+        if (!document.body.classList.contains("is-mobile") || !document.body.classList.contains("mobile-view-detail")) return;
+        if (e.touches.length !== 1) return;
+        const wrap = e.target.closest && e.target.closest(".table-wrap");
+        if (wrap && wrap.scrollLeft > 0) { tracking = false; return; }
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        tracking = true;
+      }, { passive: true });
+      detailEl.addEventListener("touchend", (e) => {
+        if (!tracking || !e.changedTouches.length) return;
+        tracking = false;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (dx > 70 && dx > Math.abs(dy) * 1.4) {
+          showMobileList(false);
+        }
+      }, { passive: true });
+    })();
 
     applyLayoutMode();
     loadData();
