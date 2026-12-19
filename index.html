@@ -208,46 +208,24 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      position: sticky;
-      top: 56px;
-      z-index: 15;
-      margin: -12px -12px 12px -12px;
-      padding: 10px 12px;
-      background: rgba(15, 23, 42, 0.96);
-      backdrop-filter: blur(8px);
+      margin-bottom: 12px;
+      padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
-      border-radius: 14px 14px 0 0;
     }
-    .mobile-back-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: #0284c7;
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      padding: 9px 14px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
+    @keyframes slideInFromRight {
+      from { opacity: 0.4; transform: translateX(36px); }
+      to { opacity: 1; transform: translateX(0); }
     }
-    .mobile-back-btn:active { transform: scale(0.97); }
-    .mobile-swipe-hint {
-      font-size: 12px;
-      color: var(--muted);
-      white-space: nowrap;
+    @keyframes slideInFromLeft {
+      from { opacity: 0.4; transform: translateX(-28px); }
+      to { opacity: 1; transform: translateX(0); }
     }
-    .mobile-bottom-back {
-      display: none;
-      margin-top: 14px;
+    body.is-mobile.anim-enter-detail #hpDetailPanel {
+      animation: slideInFromRight 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    body.is-mobile .mobile-bottom-back { display: block; }
-    body.is-mobile .mobile-bottom-back .mobile-back-btn {
-      width: 100%;
-      justify-content: center;
-      padding: 12px 16px;
-      font-size: 15px;
+    body.is-mobile.anim-enter-list #hpFilterCard,
+    body.is-mobile.anim-enter-list #hpListPanel {
+      animation: slideInFromLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     /* 手機版專屬排版（自動偵測 body.is-mobile） */
@@ -418,8 +396,12 @@
     function showMobileDetail() {
       if (!document.body.classList.contains("is-mobile")) return;
       lastListScrollY = window.scrollY || 0;
-      document.body.classList.remove("mobile-view-list");
-      document.body.classList.add("mobile-view-detail");
+      const detailEl = document.getElementById("hpDetailPanel");
+      detailEl.style.transition = "";
+      detailEl.style.transform = "";
+      detailEl.style.opacity = "";
+      document.body.classList.remove("mobile-view-list", "anim-enter-list");
+      document.body.classList.add("mobile-view-detail", "anim-enter-detail");
       if (!history.state || !history.state.mobileDetail) {
         history.pushState({ mobileDetail: true }, "");
       }
@@ -431,8 +413,12 @@
         history.back();
         return;
       }
-      document.body.classList.remove("mobile-view-detail");
-      document.body.classList.add("mobile-view-list");
+      const detailEl = document.getElementById("hpDetailPanel");
+      detailEl.style.transition = "";
+      detailEl.style.transform = "";
+      detailEl.style.opacity = "";
+      document.body.classList.remove("mobile-view-detail", "anim-enter-detail");
+      document.body.classList.add("mobile-view-list", "anim-enter-list");
       window.scrollTo({ top: lastListScrollY, behavior: "instant" });
     }
 
@@ -642,8 +628,8 @@
       }
       document.getElementById("hpDetailPanel").innerHTML = `
         <div class="mobile-back-bar">
-          <button type="button" class="mobile-back-btn" id="mobileBackBtn">← 返回道具列表</button>
-          <span class="mobile-swipe-hint">👉 右滑也可返回</span>
+          <button type="button" class="btn secondary" id="mobileBackBtn">← 返回道具列表</button>
+          <span class="meta">已記錄 ${hist.length} 天</span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <h2 style="margin:0;font-size:18px;line-height:1.35;">${escapeHtml(name)}</h2>
@@ -675,14 +661,9 @@
             </tbody>
           </table>
         </div>
-        <div class="mobile-bottom-back">
-          <button type="button" class="mobile-back-btn" id="mobileBackBtnBottom">← 返回道具列表</button>
-        </div>
       `;
       const backBtn = document.getElementById("mobileBackBtn");
       if (backBtn) backBtn.addEventListener("click", () => showMobileList(false));
-      const backBtnBottom = document.getElementById("mobileBackBtnBottom");
-      if (backBtnBottom) backBtnBottom.addEventListener("click", () => showMobileList(false));
     }
 
     async function loadData() {
@@ -732,9 +713,9 @@
       }
     });
 
-    // 手機詳細頁支援「由左往右滑」返回列表（含即時跟手回饋）
+    // 手機詳細頁支援「由左往右滑」返回主列表頁（滑出過場動畫）
     (() => {
-      let startX = 0, startY = 0, tracking = false;
+      let startX = 0, startY = 0, tracking = false, swiping = false;
       const detailEl = document.getElementById("hpDetailPanel");
       detailEl.addEventListener("touchstart", (e) => {
         if (!document.body.classList.contains("is-mobile") || !document.body.classList.contains("mobile-view-detail")) return;
@@ -744,6 +725,7 @@
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         tracking = true;
+        swiping = false;
         detailEl.style.transition = "none";
       }, { passive: true });
       detailEl.addEventListener("touchmove", (e) => {
@@ -751,9 +733,10 @@
         const dx = e.touches[0].clientX - startX;
         const dy = e.touches[0].clientY - startY;
         if (dx > 12 && dx > Math.abs(dy) * 1.2) {
-          detailEl.style.transform = `translateX(${Math.min(dx * 0.45, 90)}px)`;
-          detailEl.style.opacity = String(Math.max(0.65, 1 - dx / 420));
-        } else {
+          swiping = true;
+          detailEl.style.transform = `translateX(${dx}px)`;
+          detailEl.style.opacity = String(Math.max(0.35, 1 - dx / 360));
+        } else if (!swiping) {
           detailEl.style.transform = "";
           detailEl.style.opacity = "";
         }
@@ -761,17 +744,22 @@
       detailEl.addEventListener("touchend", (e) => {
         if (!tracking || !e.changedTouches.length) return;
         tracking = false;
-        detailEl.style.transition = "transform 0.15s ease, opacity 0.15s ease";
-        detailEl.style.transform = "";
-        detailEl.style.opacity = "";
         const dx = e.changedTouches[0].clientX - startX;
         const dy = e.changedTouches[0].clientY - startY;
         if (dx > 65 && dx > Math.abs(dy) * 1.25) {
-          showMobileList(false);
+          detailEl.style.transition = "transform 0.18s ease-out, opacity 0.18s ease-out";
+          detailEl.style.transform = "translateX(100%)";
+          detailEl.style.opacity = "0";
+          setTimeout(() => showMobileList(false), 160);
+        } else {
+          detailEl.style.transition = "transform 0.18s ease-out, opacity 0.18s ease-out";
+          detailEl.style.transform = "";
+          detailEl.style.opacity = "";
         }
       }, { passive: true });
       detailEl.addEventListener("touchcancel", () => {
         tracking = false;
+        detailEl.style.transition = "transform 0.18s ease-out, opacity 0.18s ease-out";
         detailEl.style.transform = "";
         detailEl.style.opacity = "";
       }, { passive: true });
