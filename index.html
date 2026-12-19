@@ -208,9 +208,46 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
+      position: sticky;
+      top: 56px;
+      z-index: 15;
+      margin: -12px -12px 12px -12px;
+      padding: 10px 12px;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
+      border-radius: 14px 14px 0 0;
+    }
+    .mobile-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
+    }
+    .mobile-back-btn:active { transform: scale(0.97); }
+    .mobile-swipe-hint {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .mobile-bottom-back {
+      display: none;
+      margin-top: 14px;
+    }
+    body.is-mobile .mobile-bottom-back { display: block; }
+    body.is-mobile .mobile-bottom-back .mobile-back-btn {
+      width: 100%;
+      justify-content: center;
+      padding: 12px 16px;
+      font-size: 15px;
     }
 
     /* 手機版專屬排版（自動偵測 body.is-mobile） */
@@ -605,8 +642,8 @@
       }
       document.getElementById("hpDetailPanel").innerHTML = `
         <div class="mobile-back-bar">
-          <button type="button" class="btn secondary" id="mobileBackBtn">← 返回道具列表</button>
-          <span class="meta">已記錄 ${hist.length} 天</span>
+          <button type="button" class="mobile-back-btn" id="mobileBackBtn">← 返回道具列表</button>
+          <span class="mobile-swipe-hint">👉 右滑也可返回</span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <h2 style="margin:0;font-size:18px;line-height:1.35;">${escapeHtml(name)}</h2>
@@ -638,9 +675,14 @@
             </tbody>
           </table>
         </div>
+        <div class="mobile-bottom-back">
+          <button type="button" class="mobile-back-btn" id="mobileBackBtnBottom">← 返回道具列表</button>
+        </div>
       `;
       const backBtn = document.getElementById("mobileBackBtn");
       if (backBtn) backBtn.addEventListener("click", () => showMobileList(false));
+      const backBtnBottom = document.getElementById("mobileBackBtnBottom");
+      if (backBtnBottom) backBtnBottom.addEventListener("click", () => showMobileList(false));
     }
 
     async function loadData() {
@@ -690,7 +732,7 @@
       }
     });
 
-    // 手機詳細頁支援「由左往右滑」返回列表
+    // 手機詳細頁支援「由左往右滑」返回列表（含即時跟手回饋）
     (() => {
       let startX = 0, startY = 0, tracking = false;
       const detailEl = document.getElementById("hpDetailPanel");
@@ -702,15 +744,36 @@
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         tracking = true;
+        detailEl.style.transition = "none";
+      }, { passive: true });
+      detailEl.addEventListener("touchmove", (e) => {
+        if (!tracking || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+        if (dx > 12 && dx > Math.abs(dy) * 1.2) {
+          detailEl.style.transform = `translateX(${Math.min(dx * 0.45, 90)}px)`;
+          detailEl.style.opacity = String(Math.max(0.65, 1 - dx / 420));
+        } else {
+          detailEl.style.transform = "";
+          detailEl.style.opacity = "";
+        }
       }, { passive: true });
       detailEl.addEventListener("touchend", (e) => {
         if (!tracking || !e.changedTouches.length) return;
         tracking = false;
+        detailEl.style.transition = "transform 0.15s ease, opacity 0.15s ease";
+        detailEl.style.transform = "";
+        detailEl.style.opacity = "";
         const dx = e.changedTouches[0].clientX - startX;
         const dy = e.changedTouches[0].clientY - startY;
-        if (dx > 70 && dx > Math.abs(dy) * 1.4) {
+        if (dx > 65 && dx > Math.abs(dy) * 1.25) {
           showMobileList(false);
         }
+      }, { passive: true });
+      detailEl.addEventListener("touchcancel", () => {
+        tracking = false;
+        detailEl.style.transform = "";
+        detailEl.style.opacity = "";
       }, { passive: true });
     })();
 
