@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>上漲谷 高價歷史紀錄</title>
   <style>
     :root {
@@ -23,6 +23,7 @@
       background: var(--bg);
       color: var(--text);
       font-family: "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
     header {
       background: var(--panel-2);
@@ -33,9 +34,24 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
+    .header-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     header h1 { margin: 0; font-size: 18px; }
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .meta { font-size: 12px; color: var(--muted); }
+    .mode-pill {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
     .container {
       max-width: 1400px;
       margin: 0 auto;
@@ -61,7 +77,7 @@
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 7px 10px;
+      padding: 8px 10px;
       font-size: 13px;
       outline: none;
     }
@@ -71,13 +87,24 @@
       color: #fff;
       border: none;
       border-radius: 8px;
-      padding: 8px 14px;
+      padding: 9px 14px;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
     }
     .btn.green { background: #16a34a; }
+    .btn.secondary {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .tip-bar {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
     .history-grid {
       display: grid;
       grid-template-columns: minmax(360px, 470px) minmax(0, 1fr);
@@ -85,9 +112,6 @@
       align-items: start;
     }
     .history-grid > .card { min-width: 0; }
-    @media (max-width: 1024px) {
-      .history-grid { grid-template-columns: 1fr; }
-    }
     .table-wrap {
       overflow: auto;
       border: 1px solid var(--border);
@@ -126,20 +150,121 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 12px;
+      min-width: 0;
     }
     .stat-card .label { font-size: 12px; color: var(--muted); }
-    .stat-card .val { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    .stat-card .val {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 4px;
+      word-break: break-word;
+    }
     .empty { text-align: center; color: var(--muted); padding: 28px 10px; }
+
+    /* 手機卡片列表（電腦版隱藏，手機版顯示） */
+    .mobile-cards { display: none; flex-direction: column; gap: 10px; }
+    .m-item-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.1s ease;
+    }
+    .m-item-card:active { transform: scale(0.99); }
+    .m-item-card.active { border-color: #f97316; box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.4); }
+    .m-item-card.dev-high { border-color: rgba(239, 68, 68, 0.55); background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), var(--panel-2)); }
+    .m-item-card.dev-mid { border-color: rgba(245, 158, 11, 0.5); background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), var(--panel-2)); }
+    .m-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .m-item-name { font-size: 15px; font-weight: 700; line-height: 1.35; }
+    .m-item-sub {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .m-item-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(51, 65, 85, 0.7);
+    }
+    .m-metric-label { font-size: 11px; color: var(--muted); }
+    .m-metric-val { font-size: 14px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .mobile-back-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* 手機版專屬排版（自動偵測 body.is-mobile） */
+    body.is-mobile header { padding: 10px 14px; }
+    body.is-mobile header h1 { font-size: 16px; }
+    body.is-mobile .container { padding: 10px 12px 24px; gap: 10px; }
+    body.is-mobile .card { padding: 12px; border-radius: 14px; }
+    body.is-mobile .toolbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    body.is-mobile #hpGroupFilter,
+    body.is-mobile #hpJobFilter { width: 100%; min-height: 40px; font-size: 14px; }
+    body.is-mobile #hpDeviationFilter,
+    body.is-mobile #hpSearchInput,
+    body.is-mobile #refreshBtn {
+      grid-column: 1 / -1;
+      width: 100%;
+      min-height: 42px;
+      font-size: 16px; /* 防止 iOS 自動放大 */
+    }
+    body.is-mobile .history-grid { grid-template-columns: 1fr; }
+    body.is-mobile .desktop-table-wrap { display: none; }
+    body.is-mobile .mobile-cards { display: flex; }
+    body.is-mobile .stats-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    body.is-mobile .stat-card { padding: 9px 10px; }
+    body.is-mobile .stat-card .val { font-size: clamp(13px, 3.8vw, 16px); }
+    body.is-mobile .mobile-back-bar { display: flex; }
+    body.is-mobile.mobile-view-list #hpDetailPanel { display: none; }
+    body.is-mobile.mobile-view-detail #hpFilterCard,
+    body.is-mobile.mobile-view-detail #hpListPanel { display: none; }
+
+    @media (max-width: 1024px) {
+      .history-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
-<body>
+<body class="mobile-view-list">
   <header>
-    <h1>📈 上漲谷 高價歷史紀錄</h1>
-    <div class="meta" id="lastUpdated">載入中...</div>
+    <div class="header-left">
+      <h1>📈 上漲谷 高價歷史紀錄</h1>
+    </div>
+    <div class="header-right">
+      <div class="meta" id="lastUpdated">載入中...</div>
+      <button type="button" class="mode-pill" id="layoutModeBtn" title="切換手機版 / 電腦版介面">🖥️ 電腦版</button>
+    </div>
   </header>
 
   <div class="container">
-    <section class="card">
+    <section class="card" id="hpFilterCard">
       <div class="toolbar">
         <select id="hpGroupFilter">
           <option value="all">全部分類</option>
@@ -179,17 +304,17 @@
           <option value="50">🔥 只看大幅偏低（比第 2 低價低 50%+）</option>
           <option value="20">👀 只看輕微偏低（比第 2 低價低 20%+）</option>
         </select>
-        <input id="hpSearchInput" type="text" placeholder="搜尋道具或職業（例如：殘暴炎魔、異界靈魂、火毒）..." />
+        <input id="hpSearchInput" type="text" placeholder="搜尋道具或職業（例如：殘暴炎魔、火毒）..." />
         <button class="btn green" id="refreshBtn">🔄 重新整理資料</button>
       </div>
-      <div style="margin-top:8px;font-size:12px;color:var(--muted);line-height:1.5;">
+      <div class="tip-bar">
         💡 <strong>偏低判定</strong>：比較「第 1 低價」與「第 2 低價」（需至少 3 筆掛單且第 2 低價 ≥ 100 萬）。便宜 <strong>30% 以上</strong> 標示 <span style="color:#fbbf24;">⚠️ 偏低</span>；便宜 <strong>50% 以上</strong> 標示 <span style="color:#f87171;">🔥 偏低</span>。
       </div>
     </section>
 
     <div class="history-grid">
-      <section class="card">
-        <div class="table-wrap">
+      <section class="card" id="hpListPanel">
+        <div class="table-wrap desktop-table-wrap">
           <table class="hp-table">
             <thead>
               <tr>
@@ -204,10 +329,13 @@
             </tbody>
           </table>
         </div>
+        <div class="mobile-cards" id="hpMobileCards">
+          <div class="empty">資料載入中...</div>
+        </div>
       </section>
 
       <section class="card" id="hpDetailPanel">
-        <div class="empty">點選左側任一高價道具，查看每日歷史價格走勢與目前市場掛單。</div>
+        <div class="empty">點選任一高價道具，查看每日歷史價格走勢與目前市場掛單。</div>
       </section>
     </div>
   </div>
@@ -226,6 +354,43 @@
 
     let rawData = { daily: [], listings: {}, updated_at: "", scan_day: "" };
     let selectedName = "";
+    let manualMode = null; // null = 自動偵測, "mobile" | "desktop" = 手動指定
+    let lastListScrollY = 0;
+
+    function detectMobileDevice() {
+      const uaMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+      const narrow = window.innerWidth <= 820;
+      const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      return narrow || (uaMobile && window.innerWidth <= 1024) || (coarse && window.innerWidth <= 900);
+    }
+
+    function applyLayoutMode() {
+      const isMobile = manualMode ? manualMode === "mobile" : detectMobileDevice();
+      document.body.classList.toggle("is-mobile", isMobile);
+      const btn = document.getElementById("layoutModeBtn");
+      if (btn) {
+        btn.textContent = isMobile ? "📱 手機版" : "🖥️ 電腦版";
+        btn.title = manualMode ? "目前已手動切換，點此切換手機/電腦版" : "自動偵測裝置中，點此可手動切換";
+      }
+      if (!isMobile) {
+        document.body.classList.remove("mobile-view-detail");
+        document.body.classList.add("mobile-view-list");
+      }
+    }
+
+    function showMobileDetail() {
+      if (!document.body.classList.contains("is-mobile")) return;
+      lastListScrollY = window.scrollY || 0;
+      document.body.classList.remove("mobile-view-list");
+      document.body.classList.add("mobile-view-detail");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function showMobileList() {
+      document.body.classList.remove("mobile-view-detail");
+      document.body.classList.add("mobile-view-list");
+      window.scrollTo({ top: lastListScrollY, behavior: "instant" });
+    }
 
     function classifyItem(name) {
       if (name.includes("殘暴炎魔")) return ["BOSS系列", "炎魔"];
@@ -253,7 +418,7 @@
 
     function renderChart(history) {
       if (!history || !history.length) return `<div class="empty">尚無歷史紀錄</div>`;
-      const w = 720, h = 200, padL = 68, padR = 20, padT = 18, padB = 30;
+      const w = 720, h = 210, padL = 68, padR = 20, padT = 18, padB = 30;
       const mins = history.map(d => d.min_price);
       const avgs = history.map(d => d.avg_price);
       const allVals = mins.concat(avgs);
@@ -266,9 +431,9 @@
         const val = yMin + (yMax - yMin) * (1 - t);
         const y = padT + t * (h - padT - padB);
         return `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#334155" stroke-dasharray="3,3" />
-                <text x="${padL - 8}" y="${y + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${fmtShort(val)}</text>`;
+                <text x="${padL - 8}" y="${y + 4}" fill="#94a3b8" font-size="12" text-anchor="end">${fmtShort(val)}</text>`;
       }).join("");
-      const dotsMin = history.map((d, i) => `<circle cx="${xAt(i)}" cy="${yAt(d.min_price)}" r="4" fill="#f97316"><title>${d.scan_day} 最低：${fmt(d.min_price)}</title></circle>`).join("");
+      const dotsMin = history.map((d, i) => `<circle cx="${xAt(i)}" cy="${yAt(d.min_price)}" r="4.5" fill="#f97316"><title>${d.scan_day} 最低：${fmt(d.min_price)}</title></circle>`).join("");
       const dotsAvg = history.map((d, i) => `<circle cx="${xAt(i)}" cy="${yAt(d.avg_price)}" r="3.5" fill="#38bdf8"><title>${d.scan_day} 均價：${fmt(d.avg_price)}</title></circle>`).join("");
       return `
         <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;">
@@ -276,13 +441,13 @@
           <path d="${linePath(avgs)}" fill="none" stroke="#38bdf8" stroke-width="2" opacity="0.8" />
           <path d="${linePath(mins)}" fill="none" stroke="#f97316" stroke-width="2.5" />
           ${dotsAvg}${dotsMin}
-          <text x="${padL}" y="${h - 8}" fill="#94a3b8" font-size="11">${history[0].scan_day}</text>
-          <text x="${w - padR}" y="${h - 8}" fill="#94a3b8" font-size="11" text-anchor="end">${history[history.length - 1].scan_day}</text>
+          <text x="${padL}" y="${h - 8}" fill="#94a3b8" font-size="12">${history[0].scan_day}</text>
+          <text x="${w - padR}" y="${h - 8}" fill="#94a3b8" font-size="12" text-anchor="end">${history[history.length - 1].scan_day}</text>
         </svg>
-        <div style="font-size:12px;color:var(--muted);display:flex;gap:16px;margin-top:4px;">
+        <div style="font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:12px;margin-top:6px;">
           <span><span style="color:#f97316;">●</span> 當日最低價</span>
           <span><span style="color:#38bdf8;">●</span> 當日平均價</span>
-          <span>（一天一點，滑鼠移到圓點看明細）</span>
+          <span>（一天一點）</span>
         </div>`;
     }
 
@@ -320,8 +485,10 @@
       items.sort((a, b) => (b.min_price - a.min_price) || a.item_name.localeCompare(b.item_name));
 
       const tbody = document.getElementById("hpBody");
+      const mobileCards = document.getElementById("hpMobileCards");
       if (!items.length) {
         tbody.innerHTML = `<tr><td colspan="4" class="empty">目前沒有符合條件的紀錄。</td></tr>`;
+        mobileCards.innerHTML = `<div class="empty">目前沒有符合條件的紀錄。</div>`;
         return;
       }
       if (!selectedName || !items.some(x => x.item_name === selectedName)) {
@@ -355,11 +522,59 @@
         `;
       }).join("");
 
+      mobileCards.innerHTML = items.map(it => {
+        const dev = it.deviation_pct || 0;
+        let badge = "";
+        let devClass = "";
+        if (dev >= 50) {
+          badge = `<span style="padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(239,68,68,.24);color:#fca5a5;border:1px solid rgba(239,68,68,.5);">🔥 偏低 -${dev}%</span>`;
+          devClass = "dev-high";
+        } else if (dev >= 30) {
+          badge = `<span style="padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(245,158,11,.22);color:#fcd34d;border:1px solid rgba(245,158,11,.5);">⚠️ 偏低 -${dev}%</span>`;
+          devClass = "dev-mid";
+        }
+        return `
+          <div class="m-item-card ${it.item_name === selectedName ? "active" : ""} ${devClass}" data-name="${escapeHtml(it.item_name)}">
+            <div class="m-item-top">
+              <div class="m-item-name">${escapeHtml(it.item_name)}</div>
+              <span style="color:var(--muted);font-size:13px;">›</span>
+            </div>
+            <div class="m-item-sub">
+              <span>${escapeHtml(it.group_name)} · ${escapeHtml(it.sub_group)}</span>
+              ${badge}
+            </div>
+            <div class="m-item-metrics">
+              <div>
+                <div class="m-metric-label">今日最低</div>
+                <div class="m-metric-val price">${fmtShort(it.min_price)}</div>
+              </div>
+              <div>
+                <div class="m-metric-label">中位數</div>
+                <div class="m-metric-val" style="color:var(--accent);">${fmtShort(it.median_price)}</div>
+              </div>
+              <div>
+                <div class="m-metric-label">掛單筆數</div>
+                <div class="m-metric-val">${it.listing_count}${it.has_more ? "+" : ""} 筆</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
       tbody.querySelectorAll("tr[data-name]").forEach(tr => {
         tr.addEventListener("click", () => {
           selectedName = tr.dataset.name;
           renderList();
           renderDetail(selectedName);
+        });
+      });
+
+      mobileCards.querySelectorAll(".m-item-card[data-name]").forEach(card => {
+        card.addEventListener("click", () => {
+          selectedName = card.dataset.name;
+          renderList();
+          renderDetail(selectedName);
+          showMobileDetail();
         });
       });
     }
@@ -375,15 +590,19 @@
         if (Number(devPct) >= 30) {
           const isSevere = Number(devPct) >= 50;
           devAlertHtml = `
-            <div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid ${isSevere ? "rgba(239,68,68,.5)" : "rgba(245,158,11,.5)"};background:${isSevere ? "rgba(239,68,68,.14)" : "rgba(245,158,11,.14)"};color:${isSevere ? "#fecaca" : "#fde68a"};font-size:13px;">
+            <div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid ${isSevere ? "rgba(239,68,68,.5)" : "rgba(245,158,11,.5)"};background:${isSevere ? "rgba(239,68,68,.14)" : "rgba(245,158,11,.14)"};color:${isSevere ? "#fecaca" : "#fde68a"};font-size:13px;line-height:1.5;">
               <strong>${isSevere ? "🔥 價格大幅偏低" : "⚠️ 價格偏低"}</strong>：
               第 1 低價（${fmt(listings[0].price)}）比第 2 低價（${fmt(listings[1].price)}）便宜 <strong>${devPct}%</strong>（差額 ${fmtShort(diffAmt)}）！
             </div>`;
         }
       }
       document.getElementById("hpDetailPanel").innerHTML = `
+        <div class="mobile-back-bar">
+          <button type="button" class="btn secondary" id="mobileBackBtn">← 返回道具列表</button>
+          <span class="meta">已記錄 ${hist.length} 天</span>
+        </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <h2 style="margin:0;font-size:18px;">${escapeHtml(name)}</h2>
+          <h2 style="margin:0;font-size:18px;line-height:1.35;">${escapeHtml(name)}</h2>
           <span class="meta">已記錄 ${hist.length} 天（每天 1 筆）</span>
         </div>
         ${devAlertHtml}
@@ -396,7 +615,7 @@
         <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:12px;">
           ${renderChart(hist)}
         </div>
-        <div class="table-wrap" style="max-height:260px;">
+        <div class="table-wrap" style="max-height:320px;">
           <table>
             <thead><tr><th class="num">#</th><th class="num">單價（楓幣）</th><th class="num">數量</th><th>賣家</th><th>卷數</th></tr></thead>
             <tbody>
@@ -413,6 +632,8 @@
           </table>
         </div>
       `;
+      const backBtn = document.getElementById("mobileBackBtn");
+      if (backBtn) backBtn.addEventListener("click", showMobileList);
     }
 
     async function loadData() {
@@ -426,10 +647,20 @@
         renderList();
       } catch (err) {
         document.getElementById("hpBody").innerHTML = `<tr><td colspan="4" class="empty">讀取失敗：${escapeHtml(err.message)}</td></tr>`;
+        document.getElementById("hpMobileCards").innerHTML = `<div class="empty">讀取失敗：${escapeHtml(err.message)}</div>`;
       } finally {
         btn.disabled = false;
       }
     }
+
+    document.getElementById("layoutModeBtn").addEventListener("click", () => {
+      const currentlyMobile = document.body.classList.contains("is-mobile");
+      manualMode = currentlyMobile ? "desktop" : "mobile";
+      applyLayoutMode();
+    });
+    window.addEventListener("resize", () => {
+      if (!manualMode) applyLayoutMode();
+    });
 
     document.getElementById("hpGroupFilter").addEventListener("change", () => {
       const g = document.getElementById("hpGroupFilter").value;
@@ -445,6 +676,8 @@
     document.getElementById("hpDeviationFilter").addEventListener("change", renderList);
     document.getElementById("hpSearchInput").addEventListener("input", renderList);
     document.getElementById("refreshBtn").addEventListener("click", loadData);
+
+    applyLayoutMode();
     loadData();
   </script>
 </body>
