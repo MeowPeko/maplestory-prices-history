@@ -212,21 +212,6 @@
       padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
     }
-    @keyframes slideInFromRight {
-      from { opacity: 0.4; transform: translateX(36px); }
-      to { opacity: 1; transform: translateX(0); }
-    }
-    @keyframes slideInFromLeft {
-      from { opacity: 0.4; transform: translateX(-28px); }
-      to { opacity: 1; transform: translateX(0); }
-    }
-    body.is-mobile.anim-enter-detail #hpDetailPanel {
-      animation: slideInFromRight 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    body.is-mobile.anim-enter-list #hpFilterCard,
-    body.is-mobile.anim-enter-list #hpListPanel {
-      animation: slideInFromLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-    }
 
     /* 手機版專屬排版（自動偵測 body.is-mobile） */
     body.is-mobile header { padding: 10px 14px; }
@@ -396,12 +381,8 @@
     function showMobileDetail() {
       if (!document.body.classList.contains("is-mobile")) return;
       lastListScrollY = window.scrollY || 0;
-      const detailEl = document.getElementById("hpDetailPanel");
-      detailEl.style.transition = "";
-      detailEl.style.transform = "";
-      detailEl.style.opacity = "";
-      document.body.classList.remove("mobile-view-list", "anim-enter-list");
-      document.body.classList.add("mobile-view-detail", "anim-enter-detail");
+      document.body.classList.remove("mobile-view-list");
+      document.body.classList.add("mobile-view-detail");
       if (!history.state || !history.state.mobileDetail) {
         history.pushState({ mobileDetail: true }, "");
       }
@@ -413,12 +394,8 @@
         history.back();
         return;
       }
-      const detailEl = document.getElementById("hpDetailPanel");
-      detailEl.style.transition = "";
-      detailEl.style.transform = "";
-      detailEl.style.opacity = "";
-      document.body.classList.remove("mobile-view-detail", "anim-enter-detail");
-      document.body.classList.add("mobile-view-list", "anim-enter-list");
+      document.body.classList.remove("mobile-view-detail");
+      document.body.classList.add("mobile-view-list");
       window.scrollTo({ top: lastListScrollY, behavior: "instant" });
     }
 
@@ -713,9 +690,9 @@
       }
     });
 
-    // 手機詳細頁支援「由左往右滑」返回主列表頁（滑出過場動畫）
+    // 手機詳細頁支援「由左往右滑」返回列表
     (() => {
-      let startX = 0, startY = 0, tracking = false, swiping = false;
+      let startX = 0, startY = 0, tracking = false;
       const detailEl = document.getElementById("hpDetailPanel");
       detailEl.addEventListener("touchstart", (e) => {
         if (!document.body.classList.contains("is-mobile") || !document.body.classList.contains("mobile-view-detail")) return;
@@ -725,21 +702,6 @@
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         tracking = true;
-        swiping = false;
-        detailEl.style.transition = "none";
-      }, { passive: true });
-      detailEl.addEventListener("touchmove", (e) => {
-        if (!tracking || e.touches.length !== 1) return;
-        const dx = e.touches[0].clientX - startX;
-        const dy = e.touches[0].clientY - startY;
-        if (dx > 12 && dx > Math.abs(dy) * 1.2) {
-          swiping = true;
-          detailEl.style.transform = `translateX(${dx}px)`;
-          detailEl.style.opacity = String(Math.max(0.35, 1 - dx / 360));
-        } else if (!swiping) {
-          detailEl.style.transform = "";
-          detailEl.style.opacity = "";
-        }
       }, { passive: true });
       detailEl.addEventListener("touchend", (e) => {
         if (!tracking || !e.changedTouches.length) return;
@@ -747,21 +709,8 @@
         const dx = e.changedTouches[0].clientX - startX;
         const dy = e.changedTouches[0].clientY - startY;
         if (dx > 65 && dx > Math.abs(dy) * 1.25) {
-          detailEl.style.transition = "transform 0.18s ease-out, opacity 0.18s ease-out";
-          detailEl.style.transform = "translateX(100%)";
-          detailEl.style.opacity = "0";
-          setTimeout(() => showMobileList(false), 160);
-        } else {
-          detailEl.style.transition = "transform 0.18s ease-out, opacity 0.18s ease-out";
-          detailEl.style.transform = "";
-          detailEl.style.opacity = "";
+          showMobileList(false);
         }
-      }, { passive: true });
-      detailEl.addEventListener("touchcancel", () => {
-        tracking = false;
-        detailEl.style.transition = "transform 0.18s ease-out, opacity 0.18s ease-out";
-        detailEl.style.transform = "";
-        detailEl.style.opacity = "";
       }, { passive: true });
     })();
 
